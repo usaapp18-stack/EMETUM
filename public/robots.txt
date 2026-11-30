@@ -1,0 +1,10 @@
+# EMETUM Official Robots Configuration
+# Note: Replace https://emetum.ru with your actual production domain upon deployment
+
+User-agent: *
+Allow: /
+Disallow: /color-concepts
+Disallow: /_seo/
+
+# Sitemap location
+Sitemap: https://emetum.ru/sitemap.xml

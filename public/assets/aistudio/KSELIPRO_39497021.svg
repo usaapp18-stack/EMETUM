@@ -1,0 +1,19 @@
+<svg viewBox="0 0 120 120" width="120" height="120" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="export-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#67E8F9" />
+      <stop offset="5%" stop-color="#38BDF8" />
+      <stop offset="70%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1E3A8A" />
+    </linearGradient>
+    <linearGradient id="export-bevel" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.75" />
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.35" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(10, 10) scale(0.833)">
+    <path d="M 32 60 L 76 24 A 14 14 0 0 1 92 38 L 52 70 L 86 98" fill="none" stroke="url(#export-grad)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M 32 60 L 76 24 A 14 14 0 0 1 92 38 L 52 70 L 86 98" fill="none" stroke="url(#export-bevel)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>

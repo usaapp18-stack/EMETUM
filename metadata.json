@@ -1,0 +1,6 @@
+{
+  "name": "EMETUM",
+  "description": "Официальный сайт технологической компании EMETUM — специализированные программные продукты для бизнеса.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
