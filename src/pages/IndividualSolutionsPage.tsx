@@ -32,21 +32,27 @@ const DIRECTIONS = [
 export const IndividualSolutionsPage: React.FC<IndividualSolutionsPageProps> = ({ onNavigate }) => {
   const [selectedDirection, setSelectedDirection] = useState<string>(DIRECTIONS[0].title);
   const [name, setName] = useState('');
-  const [contact, setContact] = useState('');
+  const [email, setEmail] = useState('');
+  const [secondaryContact, setSecondaryContact] = useState('');
   const [description, setDescription] = useState('');
   const [website, setWebsite] = useState('');
   const [consent, setConsent] = useState(false);
 
   const [errors, setErrors] = useState<{
     name?: string;
-    contact?: string;
+    email?: string;
     description?: string;
     consent?: string;
     server?: string;
   }>({});
 
   const [submitting, setSubmitting] = useState(false);
-  const [receipt, setReceipt] = useState<{ id: string; direction: string } | null>(null);
+  const [receipt, setReceipt] = useState<{
+    id: string;
+    direction: string;
+    accountCreated: boolean;
+    emailDelivery: string;
+  } | null>(null);
 
   const scrollToForm = () => {
     const el = document.getElementById('project-form-section');
@@ -62,11 +68,12 @@ export const IndividualSolutionsPage: React.FC<IndividualSolutionsPageProps> = (
 
   const validate = () => {
     const newErrors: typeof errors = {};
+    const trimmedEmail = email.trim().toLowerCase();
     if (!name.trim() || name.trim().length < 2 || name.trim().length > 120) {
       newErrors.name = 'Укажите, как к вам обращаться (от 2 до 120 символов)';
     }
-    if (!contact.trim() || contact.trim().length < 4 || contact.trim().length > 160) {
-      newErrors.contact = 'Укажите контакт для связи (от 4 до 160 символов)';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
+      newErrors.email = 'Укажите корректный email — на него придут ответ и доступ в личный кабинет';
     }
     if (!description.trim() || description.trim().length < 15 || description.trim().length > 3000) {
       newErrors.description = 'Опишите задачу или текущий процесс (от 15 до 3000 символов)';
@@ -94,7 +101,8 @@ export const IndividualSolutionsPage: React.FC<IndividualSolutionsPageProps> = (
           type: 'custom',
           subject: selectedDirection,
           name: name.trim(),
-          contact: contact.trim(),
+          email: email.trim().toLowerCase(),
+          secondaryContact: secondaryContact.trim(),
           message: description.trim(),
           consent,
           website,
@@ -107,7 +115,12 @@ export const IndividualSolutionsPage: React.FC<IndividualSolutionsPageProps> = (
         return;
       }
 
-      setReceipt({ id: data.id, direction: selectedDirection });
+      setReceipt({
+        id: data.id,
+        direction: selectedDirection,
+        accountCreated: Boolean(data.accountCreated),
+        emailDelivery: typeof data.emailDelivery === 'string' ? data.emailDelivery : 'queued_no_smtp',
+      });
       setDescription('');
     } catch {
       setErrors({ server: 'Ошибка сети при отправке заявки.' });
@@ -346,39 +359,63 @@ export const IndividualSolutionsPage: React.FC<IndividualSolutionsPageProps> = (
                 )}
               </div>
 
-              {/* Контакт */}
-              <div>
-                <label
-                  htmlFor="user-contact"
-                  className="block typo-body-sm font-semibold text-[#202623] mb-2"
-                >
-                  Контакт для связи <span className="text-[#136045]">*</span>
-                </label>
-                <input
-                  id="user-contact"
-                  name="contact"
-                  type="text"
-                  autoComplete="email"
-                  maxLength={160}
-                  value={contact}
-                  aria-required="true"
-                  aria-invalid={!!errors.contact}
-                  aria-describedby={errors.contact ? 'user-contact-error' : undefined}
-                  onChange={(e) => {
-                    setContact(e.target.value);
-                    if (errors.contact) setErrors({ ...errors, contact: undefined });
-                  }}
-                  placeholder="Telegram (@username), WhatsApp (сообщения) или email"
-                  className={`w-full px-4 py-3 bg-[#E7EAE4] text-[#202623] border ${
-                    errors.contact ? 'border-red-600' : 'border-[#202623]/20'
-                  } focus:outline-none focus:border-[#136045] focus:ring-1 focus:ring-[#197A59] typo-body transition-colors`}
-                />
-                {errors.contact && (
-                  <p id="user-contact-error" className="mt-1.5 typo-body-sm text-red-700 font-medium">
-                    {errors.contact}
-                  </p>
-                )}
+              {/* Email и дополнительный контакт */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="user-email"
+                    className="block typo-body-sm font-semibold text-[#202623] mb-2"
+                  >
+                    Email для связи и ЛК <span className="text-[#136045]">*</span>
+                  </label>
+                  <input
+                    id="user-email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    maxLength={160}
+                    value={email}
+                    aria-required="true"
+                    aria-invalid={!!errors.email}
+                    aria-describedby={errors.email ? 'user-email-error' : undefined}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (errors.email) setErrors({ ...errors, email: undefined });
+                    }}
+                    placeholder="name@company.ru"
+                    className={`w-full px-4 py-3 bg-[#E7EAE4] text-[#202623] border ${
+                      errors.email ? 'border-red-600' : 'border-[#202623]/20'
+                    } focus:outline-none focus:border-[#136045] focus:ring-1 focus:ring-[#197A59] typo-body transition-colors`}
+                  />
+                  {errors.email && (
+                    <p id="user-email-error" className="mt-1.5 typo-body-sm text-red-700 font-medium">
+                      {errors.email}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="user-secondary-contact"
+                    className="block typo-body-sm font-semibold text-[#202623] mb-2"
+                  >
+                    Telegram или телефон (необязательно)
+                  </label>
+                  <input
+                    id="user-secondary-contact"
+                    name="secondaryContact"
+                    type="text"
+                    maxLength={160}
+                    value={secondaryContact}
+                    onChange={(e) => setSecondaryContact(e.target.value)}
+                    placeholder="@username или +7 900 000-00-00"
+                    className="w-full px-4 py-3 bg-[#E7EAE4] text-[#202623] border border-[#202623]/20 focus:outline-none focus:border-[#136045] focus:ring-1 focus:ring-[#197A59] typo-body transition-colors"
+                  />
+                </div>
               </div>
+              <p className="text-xs text-[#4B544F] -mt-3">
+                На указанный email придёт ответ по проекту и данные для входа в личный кабинет.
+              </p>
 
               {/* Описание задачи */}
               <div>
@@ -471,13 +508,28 @@ export const IndividualSolutionsPage: React.FC<IndividualSolutionsPageProps> = (
                   role="status"
                 >
                   <CheckCircle2 className="w-5 h-5 text-[#136045] shrink-0 mt-0.5" strokeWidth={1.75} />
-                  <div>
+                  <div className="space-y-2">
                     <p className="typo-body-sm font-bold text-[#202623]">
                       Заявка <span className="font-mono tabular-nums text-[#136045]">{receipt.id}</span> отправлена
                     </p>
-                    <p className="text-xs sm:typo-body-sm text-[#4B544F] mt-1 leading-relaxed">
-                      Направление: {receipt.direction}. Изучим задачу и вернёмся к вам в течение рабочего дня.
+                    <p className="text-xs sm:typo-body-sm text-[#4B544F] leading-relaxed">
+                      Направление: {receipt.direction}.{' '}
+                      {receipt.accountCreated
+                        ? 'Для вас автоматически создан личный кабинет (логин — указанный email).'
+                        : 'Заявка добавлена в ваш личный кабинет.'}{' '}
+                      {receipt.emailDelivery === 'sent'
+                        ? 'Письмо с подтверждением и временным паролем отправлено на вашу почту.'
+                        : 'Отправка писем с паролем заработает сразу после подключения почты Beget при публикации сайта.'}
                     </p>
+                    <div className="pt-0.5">
+                      <AppLink
+                        to="/login"
+                        onNavigate={onNavigate}
+                        className="min-h-[44px] inline-flex items-center text-xs font-bold uppercase tracking-[0.06em] text-[#136045] hover:text-[#183B2E] transition-colors"
+                      >
+                        Войти в личный кабинет →
+                      </AppLink>
+                    </div>
                   </div>
                 </div>
               )}

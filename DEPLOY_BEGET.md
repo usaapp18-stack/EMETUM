@@ -1,41 +1,126 @@
-# Инструкция по запуску сайта EMETUM на хостинге BEGET
+# Инструкция по развёртыванию EMETUM на Beget VPS и подключению почты Beget
 
-Готовый архив для загрузки на виртуальный хостинг Beget: **`emetum-beget.zip`** (в корне проекта).
-
-## Что внутри архива `emetum-beget.zip`
-- `index.html`, `_seo/` и `assets/` — собранная production-версия сайта (React, Three.js 3D-кристалл, стили, шрифты) и пререндеренные HTML-страницы с мета-тегами и Schema.org JSON-LD для каждого маршрута.
-- `.htaccess` — правила Apache/Nginx для Beget: отдача пререндеренных `_seo/*.html` и SPA-маршрутов без ошибки 404 и лишних редиректов, GZIP-сжатие, заголовки безопасности и кэширование статики.
-- `api/inquiries.php` — рабочий обработчик форм заявок для виртуального хостинга Beget (сохраняет обращения в защищённый файл `api/.ht_inquiries.jsonl` и отправляет письмо через встроенную почту Beget).
-- `favicon.svg`, `robots.txt`, `sitemap.xml` — иконка сайта и файлы для поисковых систем.
+Сайт, личный кабинет клиента (`/cabinet`), панель собственника (`/admin`), база данных SQLite и почтовые уведомления работают на едином сервере **Node.js 22+**.
 
 ---
 
-## Шаг 1. Загрузка и распаковка на виртуальном хостинге Beget (2 минуты)
+## 1. Требования к серверу (Beget VPS)
 
-1. Откройте панель управления **Beget** → раздел **«Файловый менеджер»**.
-2. Перейдите в папку вашего сайта: `ваш_домен/public_html/` (если сайт уже там был — удалите старую заглушку `index.html`).
-3. Нажмите **«Загрузить файлы»** и выберите архив `emetum-beget.zip`.
-4. Нажмите правой кнопкой мыши по `emetum-beget.zip` → **«Распаковать архив»** (в текущую папку `public_html`).
-5. Убедитесь, что в корне `public_html/` появились `index.html`, папки `assets/`, `_seo/`, `api/` и скрытый файл `.htaccess` (в Файловом менеджере Beget включите показ скрытых файлов, если не видите `.htaccess`), после чего сам файл `emetum-beget.zip` можно удалить.
-
----
-
-## Шаг 2. Настройка почты для получения заявок и домена
-
-1. **Куда приходят заявки с форм:**
-   Откройте файл `public_html/api/inquiries.php` и в строке 10 замените `$RECIPIENT_EMAIL = 'hello@emetum.ru';` на вашу реальную почту, на которую должны приходить уведомления о новых заявках.
-   *Дополнительно все заявки дублируются в файл `public_html/api/.ht_inquiries.jsonl` (он закрыт от открытия из браузера правилами `.htaccess`).*
-2. **Включение HTTPS (SSL) на Beget:**
-   - В панели Beget перейдите в раздел **«Сайты»** → выберите ваш домен → нажмите значок замка (SSL) и выпустите бесплатный сертификат Let's Encrypt.
-   - После выпуска сертификата откройте `public_html/.htaccess` и раскомментируйте 3 строки под комментарием `# Принудительный редирект на HTTPS` (уберите `# ` в начале строк `RewriteCond` и `RewriteRule`).
-3. **Домен в `robots.txt` и `sitemap.xml`:**
-   Если ваш домен отличается от `emetum.ru`, обновите адрес сайта в `public_html/robots.txt`, `public_html/sitemap.xml` и пересоберите проект с нужным `VITE_SITE_URL` в `.env`.
+- ОС: Ubuntu 22.04 / 24.04 или Debian 12
+- **Node.js 22 LTS и новее** (используется встроенный модуль `node:sqlite`, внешняя СУБД не требуется)
+- **Nginx** с SSL-сертификатом Let's Encrypt (обратный прокси на порт `3000`)
+- Менеджер процессов **PM2** (или `systemd`) для автозапуска приложения
 
 ---
 
-## Вариант для Beget VPS (если вы запускаете через Node.js)
+## 2. Настройка почты Beget (SMTP)
 
-Если вы используете не виртуальный хостинг, а **VPS от Beget** с Node.js 20/22+:
-1. Скопируйте проект на сервер, выполните `npm install`.
-2. Задайте переменные окружения в `.env` по шаблону `.env.example` (`VITE_SITE_URL`, `VITE_CONTACT_EMAIL`, `VITE_TELEGRAM_HANDLE`, при необходимости `VITE_WHATSAPP_NUMBER` и `VITE_LEGAL_INFO`) и выполните `npm run build`.
-3. Запустите сервер командой `NODE_ENV=production npm start` (порт `3000`, либо через PM2) и проксируйте домен через Nginx на `http://127.0.0.1:3000`.
+1. В панели управления Beget откройте раздел **Почта** и создайте служебный почтовый ящик на вашем домене, например `noreply@emetum.ru` (и при необходимости рабочий ящик для приёма уведомлений собственнику, например `hello@emetum.ru`).
+2. Задайте надёжный пароль для ящика `noreply@emetum.ru`.
+3. Настройки подключения Beget SMTP (используются в `.env`):
+   - `SMTP_HOST=smtp.beget.com`
+   - `SMTP_PORT=465`
+   - `SMTP_SECURE=true`
+   - `SMTP_USER=noreply@emetum.ru`
+   - `SMTP_PASS=пароль_от_ящика`
+   - `SMTP_FROM="EMETUM <noreply@emetum.ru>"`
+   - `INQUIRY_NOTIFY_EMAIL=hello@emetum.ru`
+
+Пока `SMTP_USER` и `SMTP_PASS` не заполнены (например, до переезда на боевой домен), сайт и личные кабинеты продолжают работать штатно, а попытки отправки фиксируются в разделе **«Журнал писем»** админки.
+
+---
+
+## 3. Установка и настройка переменных окружения (`.env`)
+
+Скопируйте проект на VPS, перейдите в каталог проекта и выполните:
+
+```bash
+npm ci
+cp .env.example .env
+```
+
+Заполните `.env` своими боевыми значениями (секреты хранятся только на сервере, префикс `VITE_` только у публичных контактов):
+
+```dotenv
+# Публичные контакты на сайте
+VITE_SITE_URL="https://emetum.ru"
+VITE_CONTACT_EMAIL="hello@emetum.ru"
+VITE_TELEGRAM_HANDLE="@emetum_team"
+VITE_WHATSAPP_NUMBER=""
+VITE_LEGAL_INFO=""
+
+# Серверные параметры (Beget VPS)
+PUBLIC_SITE_URL="https://emetum.ru"
+DATABASE_PATH="./data/emetum.sqlite"
+
+# Почта Beget SMTP
+SMTP_HOST="smtp.beget.com"
+SMTP_PORT="465"
+SMTP_SECURE="true"
+SMTP_USER="noreply@emetum.ru"
+SMTP_PASS="ЗАМЕНИТЕ_НА_ПАРОЛЬ_ПОЧТЫ"
+SMTP_FROM="EMETUM <noreply@emetum.ru>"
+INQUIRY_NOTIFY_EMAIL="hello@emetum.ru"
+
+# Собственник проекта (опционально; если оставить пустым, при первом заходе на /login
+# отобразится форма однократной регистрации кабинета собственника)
+ADMIN_EMAIL=""
+ADMIN_PASSCODE=""
+```
+
+---
+
+## 4. Сборка и запуск в production
+
+```bash
+npm run build
+NODE_ENV=production npm start
+```
+
+Для постоянной работы в фоне через PM2:
+
+```bash
+npm install -g pm2
+NODE_ENV=production pm2 start "node server.ts" --name emetum
+pm2 save
+pm2 startup
+```
+
+Проверка работоспособности сервера:
+
+```bash
+curl -s http://127.0.0.1:3000/api/health
+# Ожидается: {"status":"ok","db":"ready","smtpConfigured":true}
+```
+
+---
+
+## 5. Настройка Nginx (HTTPS и заголовки прокси)
+
+В конфигурации виртуального хоста Nginx обязательно передавайте `X-Forwarded-Proto` и `X-Forwarded-Host` — они нужны для защищённых сессионных cookie и корректных ссылок в письмах:
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name emetum.ru www.emetum.ru;
+
+    # ssl_certificate / ssl_certificate_key (Let's Encrypt / certbot)
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+    }
+}
+```
+
+---
+
+## 6. Первый вход собственника и резервное копирование
+
+1. Если `ADMIN_EMAIL` / `ADMIN_PASSCODE` не заданы в `.env`, откройте `https://ваш-домен/login` — внизу формы входа будет блок **«Первичная настройка кабинета собственника»**. После создания администратора этот блок автоматически отключается навсегда.
+2. Настройте ежедневное резервное копирование файла базы данных `./data/emetum.sqlite` (например, через `sqlite3 ./data/emetum.sqlite ".backup '/var/backups/emetum-$(date +%F).sqlite'"`).

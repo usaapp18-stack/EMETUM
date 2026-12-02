@@ -3,6 +3,7 @@ import { Search, X } from 'lucide-react';
 import { SectionContainer } from '../components/ui/SectionContainer';
 import { ProductCard } from '../components/ui/ProductCard';
 import { Button } from '../components/ui/Button';
+import { AppLink } from '../components/ui/AppLink';
 import { PRODUCTS } from '../data/products';
 import { ProductItem } from '../types';
 import { ProductBlueprintVisual } from '../components/visuals/ProductBlueprintVisual';
@@ -58,7 +59,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
               <span className="block text-[#197A59]">ПРОДУКТЫ</span>
             </h1>
             <p className="typo-subtitle text-[#4B544F] mt-4 max-w-2xl">
-              Помимо разработки систем под индивидуальные бизнес-процессы, команда EMETUM развивает собственные веб-сервисы. Это проверенные примеры из нашей практики — каждый можно адаптировать под экономику и масштаб вашей компании.
+              Помимо готовых веб-сервисов и разработки систем под индивидуальные бизнес-процессы, команда EMETUM создаёт чат-ботов в Telegram под самые разные виды бизнеса и требования.
             </p>
           </div>
 
@@ -162,6 +163,92 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
             ))}
           </div>
         )}
+      </SectionContainer>
+
+      {/* Telegram Chatbots Direction Block */}
+      <SectionContainer id="telegram-bots" paddingY="md">
+        <div className="border-t border-[#202623]/14 pt-12 sm:pt-14 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+          <div className="lg:col-span-5 min-w-0">
+            <span className="rule-accent mb-4" aria-hidden="true" />
+            <span className="text-xs font-semibold text-[#136045] block mb-2">
+              Отдельное направление · Telegram
+            </span>
+            <h2 className="typo-h2 text-[#202623] tracking-tight text-balance">
+              Чат-боты в Telegram под разные виды и требования
+            </h2>
+            <p className="typo-body text-[#4B544F] mt-4 leading-relaxed">
+              Проектируем как компактных ботов для заявок и уведомлений, так и сложные сценарии с ролями сотрудников, базами данных, интеграциями и веб-интерфейсами внутри Telegram.
+            </p>
+
+            <div className="mt-7 flex flex-wrap items-center gap-5">
+              <Button
+                variant="dark"
+                size="md"
+                href="/individual-solutions"
+                onNavigate={onNavigate}
+              >
+                Обсудить чат-бота →
+              </Button>
+              <AppLink
+                to="/contacts"
+                onNavigate={onNavigate}
+                className="min-h-[44px] inline-flex items-center text-xs font-bold uppercase tracking-[0.1em] text-[#202623] hover:text-[#136045] underline underline-offset-4 decoration-[#197A59] transition-colors"
+              >
+                Написать напрямую
+              </AppLink>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-7">
+            <div className="border-t border-[#202623]/14 pt-4 space-y-1.5">
+              <span className="font-mono tabular-nums text-xs font-bold text-[#136045] block">
+                01 · Клиентский сервис
+              </span>
+              <h3 className="text-base font-bold text-[#202623]">
+                Заявки, каталоги и запись
+              </h3>
+              <p className="typo-body-sm text-[#4B544F] leading-relaxed">
+                Подбор услуг и расчёт стоимости по шагам, онлайн-запись, ответы на частые вопросы, корзина и приём оплат.
+              </p>
+            </div>
+
+            <div className="border-t border-[#202623]/14 pt-4 space-y-1.5">
+              <span className="font-mono tabular-nums text-xs font-bold text-[#136045] block">
+                02 · Для команды и смен
+              </span>
+              <h3 className="text-base font-bold text-[#202623]">
+                Контроль работы и уведомления
+              </h3>
+              <p className="typo-body-sm text-[#4B544F] leading-relaxed">
+                Чек-листы открытия и закрытия, отметка смен, согласование счетов, оперативные оповещения и сводки руководителю.
+              </p>
+            </div>
+
+            <div className="border-t border-[#202623]/14 pt-4 space-y-1.5">
+              <span className="font-mono tabular-nums text-xs font-bold text-[#136045] block">
+                03 · Интеграция с учётом
+              </span>
+              <h3 className="text-base font-bold text-[#202623]">
+                Связка с 1С, CRM и складом
+              </h3>
+              <p className="typo-body-sm text-[#4B544F] leading-relaxed">
+                Двусторонний обмен данными с вашими таблицами, базами, маркетплейсами, платёжными шлюзами и внешними API.
+              </p>
+            </div>
+
+            <div className="border-t border-[#202623]/14 pt-4 space-y-1.5">
+              <span className="font-mono tabular-nums text-xs font-bold text-[#136045] block">
+                04 · Сложные сценарии
+              </span>
+              <h3 className="text-base font-bold text-[#202623]">
+                Mini Apps и личные кабинеты
+              </h3>
+              <p className="typo-body-sm text-[#4B544F] leading-relaxed">
+                Полноценные веб-приложения внутри Telegram, ролевые права доступа, рассылки, парсинг и учёт под нестандартные требования.
+              </p>
+            </div>
+          </div>
+        </div>
       </SectionContainer>
 
       {/* Custom Solutions Distinction Block */}

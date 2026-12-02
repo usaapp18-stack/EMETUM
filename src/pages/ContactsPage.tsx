@@ -30,14 +30,20 @@ export const ContactsPage: React.FC<ContactsPageProps> = ({
   );
 
   const [name, setName] = useState('');
-  const [contact, setContact] = useState('');
+  const [email, setEmail] = useState('');
+  const [secondaryContact, setSecondaryContact] = useState('');
   const [message, setMessage] = useState('');
   const [website, setWebsite] = useState('');
   const [consent, setConsent] = useState(false);
 
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [receipt, setReceipt] = useState<{ id: string; subject: string } | null>(null);
+  const [receipt, setReceipt] = useState<{
+    id: string;
+    subject: string;
+    accountCreated: boolean;
+    emailDelivery: string;
+  } | null>(null);
 
   useEffect(() => {
     if (matchedProduct) {
@@ -58,12 +64,13 @@ export const ContactsPage: React.FC<ContactsPageProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedEmail = email.trim().toLowerCase();
     if (!name.trim() || name.trim().length < 2 || name.trim().length > 120) {
       setError('Укажите, как к вам обращаться (от 2 до 120 символов).');
       return;
     }
-    if (!contact.trim() || contact.trim().length < 4 || contact.trim().length > 160) {
-      setError('Укажите контакт для ответа (от 4 до 160 символов).');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
+      setError('Укажите корректный email — на него придут ответ и доступ в личный кабинет.');
       return;
     }
     if (message.trim().length < 10 || message.trim().length > 3000) {
@@ -87,7 +94,8 @@ export const ContactsPage: React.FC<ContactsPageProps> = ({
           subject: computedSubject,
           productId: inquiryKind === 'product' ? selectedProductId : undefined,
           name: name.trim(),
-          contact: contact.trim(),
+          email: trimmedEmail,
+          secondaryContact: secondaryContact.trim(),
           message: message.trim(),
           consent,
           website,
@@ -100,7 +108,12 @@ export const ContactsPage: React.FC<ContactsPageProps> = ({
         return;
       }
 
-      setReceipt({ id: data.id, subject: computedSubject });
+      setReceipt({
+        id: data.id,
+        subject: computedSubject,
+        accountCreated: Boolean(data.accountCreated),
+        emailDelivery: typeof data.emailDelivery === 'string' ? data.emailDelivery : 'queued_no_smtp',
+      });
       setMessage('');
     } catch {
       setError('Ошибка сети. Напишите нам напрямую на почту или в Telegram.');
@@ -333,21 +346,40 @@ export const ContactsPage: React.FC<ContactsPageProps> = ({
                   />
                 </div>
                 <div>
-                  <label htmlFor="contact-info" className="block typo-body-sm font-semibold text-[#202623] mb-1.5">
-                    Контакт (Telegram / WhatsApp / Email) <span className="text-[#136045]">*</span>
+                  <label htmlFor="contact-email" className="block typo-body-sm font-semibold text-[#202623] mb-1.5">
+                    Email для связи и ЛК <span className="text-[#136045]">*</span>
                   </label>
                   <input
-                    id="contact-info"
-                    name="contact"
-                    type="text"
+                    id="contact-email"
+                    name="email"
+                    type="email"
                     autoComplete="email"
                     maxLength={160}
-                    value={contact}
-                    onChange={(e) => setContact(e.target.value)}
-                    placeholder="@username, WhatsApp или email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="name@company.ru"
                     className="w-full px-4 py-2.5 bg-[#E7EAE4] text-[#202623] border border-[#202623]/20 focus:outline-none focus:border-[#136045] focus:ring-1 focus:ring-[#197A59] typo-body"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label htmlFor="contact-secondary" className="block typo-body-sm font-semibold text-[#202623] mb-1.5">
+                  Telegram или телефон (необязательно)
+                </label>
+                <input
+                  id="contact-secondary"
+                  name="secondaryContact"
+                  type="text"
+                  maxLength={160}
+                  value={secondaryContact}
+                  onChange={(e) => setSecondaryContact(e.target.value)}
+                  placeholder="@username или +7 900 000-00-00"
+                  className="w-full px-4 py-2.5 bg-[#E7EAE4] text-[#202623] border border-[#202623]/20 focus:outline-none focus:border-[#136045] focus:ring-1 focus:ring-[#197A59] typo-body"
+                />
+                <p className="text-xs text-[#4B544F] mt-1.5">
+                  На указанный email придёт подтверждение заявки и данные для входа в личный кабинет.
+                </p>
               </div>
 
               <div>
@@ -419,13 +451,28 @@ export const ContactsPage: React.FC<ContactsPageProps> = ({
                   role="status"
                 >
                   <CheckCircle2 className="w-5 h-5 text-[#136045] shrink-0 mt-0.5" strokeWidth={1.75} />
-                  <div>
+                  <div className="space-y-2">
                     <p className="typo-body-sm font-bold text-[#202623]">
                       Заявка <span className="font-mono tabular-nums text-[#136045]">{receipt.id}</span> принята
                     </p>
-                    <p className="text-xs sm:typo-body-sm text-[#4B544F] mt-1 leading-relaxed">
-                      Тема: {receipt.subject}. Мы свяжемся с вами по указанному контакту в течение рабочего дня.
+                    <p className="text-xs sm:typo-body-sm text-[#4B544F] leading-relaxed">
+                      Тема: {receipt.subject}.{' '}
+                      {receipt.accountCreated
+                        ? 'Для вас автоматически создан личный кабинет (логин — указанный email).'
+                        : 'Заявка привязана к вашему существующему личному кабинету.'}{' '}
+                      {receipt.emailDelivery === 'sent'
+                        ? 'Письмо с подтверждением и данными для входа отправлено на вашу почту.'
+                        : 'Отправка писем с паролем заработает сразу после подключения почты Beget при публикации сайта.'}
                     </p>
+                    <div className="pt-0.5">
+                      <AppLink
+                        to="/login"
+                        onNavigate={onNavigate}
+                        className="min-h-[44px] inline-flex items-center text-xs font-bold uppercase tracking-[0.06em] text-[#136045] hover:text-[#183B2E] transition-colors"
+                      >
+                        Войти в личный кабинет →
+                      </AppLink>
+                    </div>
                   </div>
                 </div>
               )}

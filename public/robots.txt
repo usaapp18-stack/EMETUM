@@ -5,6 +5,12 @@ User-agent: *
 Allow: /
 Disallow: /color-concepts
 Disallow: /_seo/
+Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /cabinet
+Disallow: /admin
+Disallow: /api/
 
 # Sitemap location
 Sitemap: https://emetum.ru/sitemap.xml

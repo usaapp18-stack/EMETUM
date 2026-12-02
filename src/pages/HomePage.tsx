@@ -239,7 +239,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <span className="block text-[#197A59]">ПРОДУКТЫ</span>
             </h2>
             <p className="typo-body text-[#4B544F] mt-4 max-w-2xl">
-              Собственные веб-сервисы из нашей практики. Каждый из них работает в живых процессах и адаптируется под задачи вашей компании.
+              Собственные веб-сервисы и чат-боты из нашей практики. Каждый инструмент работает в живых процессах и адаптируется под задачи вашей компании.
             </p>
           </div>
 
@@ -264,20 +264,39 @@ export const HomePage: React.FC<HomePageProps> = ({
           ))}
         </div>
 
-        {extraProductsCount > 0 && (
-          <div className="mt-10 pt-6 border-t border-[#202623]/12 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <p className="typo-body-sm text-[#4B544F]">
-              На главной показаны ключевые системы. Ещё {extraProductsCount} решений — в общем каталоге.
+        {/* Telegram Chatbots strip + optional catalog overflow link */}
+        <div className="mt-10 pt-7 border-t border-[#202623]/12 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="max-w-3xl space-y-1.5">
+            <span className="text-xs font-semibold text-[#136045] block">
+              Отдельное направление · Telegram
+            </span>
+            <h3 className="text-lg sm:text-xl font-bold text-[#202623] tracking-tight">
+              Также разрабатываем чат-ботов в Telegram под разные виды бизнеса и требования
+            </h3>
+            <p className="typo-body-sm text-[#4B544F] leading-relaxed">
+              От приёма заявок, онлайн-записи и клиентских каталогов до контроля смен, уведомлений команде, интеграции с 1С и CRM, оплат и Telegram Mini Apps.
             </p>
-            <AppLink
-              to="/products"
-              onNavigate={onNavigate}
-              className="min-h-[44px] inline-flex items-center text-xs font-bold uppercase tracking-[0.1em] text-[#202623] hover:text-[#136045] whitespace-nowrap shrink-0"
-            >
-              Открыть весь каталог →
-            </AppLink>
           </div>
-        )}
+
+          <div className="flex flex-wrap items-center gap-5 shrink-0">
+            <AppLink
+              to="/products#telegram-bots"
+              onNavigate={onNavigate}
+              className="min-h-[44px] inline-flex items-center text-xs font-bold uppercase tracking-[0.1em] text-[#202623] hover:text-[#136045] underline underline-offset-4 decoration-[#197A59] whitespace-nowrap transition-colors"
+            >
+              Подробнее о Telegram-ботах →
+            </AppLink>
+            {extraProductsCount > 0 && (
+              <AppLink
+                to="/products"
+                onNavigate={onNavigate}
+                className="min-h-[44px] inline-flex items-center text-xs font-bold uppercase tracking-[0.1em] text-[#4B544F] hover:text-[#136045] whitespace-nowrap transition-colors"
+              >
+                Открыть весь каталог →
+              </AppLink>
+            )}
+          </div>
+        </div>
       </SectionContainer>
 
       {/* =========================================================================

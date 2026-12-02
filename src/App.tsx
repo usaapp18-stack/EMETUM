@@ -4,6 +4,7 @@ import { Footer } from './components/layout/Footer';
 import { HomePage } from './pages/HomePage';
 import { PRODUCTS } from './data/products';
 import { applyClientSeo } from './config/seo';
+import { AuthProvider } from './context/AuthContext';
 import { ProductItem } from './types';
 
 const ProductsPage = lazy(() =>
@@ -36,6 +37,25 @@ const ColorConceptsPage = lazy(() =>
     default: m.ColorConceptsPage,
   })),
 );
+const LoginPage = lazy(() =>
+  import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })),
+);
+const ForgotPasswordPage = lazy(() =>
+  import('./pages/ForgotPasswordPage').then((m) => ({
+    default: m.ForgotPasswordPage,
+  })),
+);
+const ResetPasswordPage = lazy(() =>
+  import('./pages/ResetPasswordPage').then((m) => ({
+    default: m.ResetPasswordPage,
+  })),
+);
+const CabinetPage = lazy(() =>
+  import('./pages/CabinetPage').then((m) => ({ default: m.CabinetPage })),
+);
+const AdminPage = lazy(() =>
+  import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })),
+);
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
 );
@@ -43,7 +63,8 @@ const NotFoundPage = lazy(() =>
 function getCurrentRoute() {
   const path = window.location.pathname || '/';
   const search = window.location.search || '';
-  return `${path}${search}`;
+  const hash = window.location.hash || '';
+  return `${path}${search}${hash}`;
 }
 
 function RouteLoadingFallback() {
@@ -69,11 +90,13 @@ function RouteLoadingFallback() {
 export default function App() {
   const [currentRoute, setCurrentRoute] = useState<string>(getCurrentRoute);
 
-  const [cleanPath, queryString = ''] = currentRoute.split('?');
+  const [routeWithoutHash, hashFragment = ''] = currentRoute.split('#');
+  const [cleanPath, queryString = ''] = routeWithoutHash.split('?');
   const normalizedPath =
     cleanPath && cleanPath.length > 1 ? cleanPath.replace(/\/+$/, '') : cleanPath || '/';
   const searchParams = new URLSearchParams(queryString);
   const preselectedProductId = searchParams.get('product') || undefined;
+  const resetToken = searchParams.get('token') || undefined;
 
   // Handle browser back and forward navigation
   useEffect(() => {
@@ -90,13 +113,40 @@ export default function App() {
     applyClientSeo(normalizedPath);
   }, [normalizedPath]);
 
+  // Smoothly scroll to target anchor when route includes a hash fragment (works with lazy chunks)
+  useEffect(() => {
+    if (!hashFragment) return;
+    let cancelled = false;
+    let attempts = 0;
+
+    const tryScroll = () => {
+      if (cancelled) return;
+      const target = document.getElementById(hashFragment);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      attempts += 1;
+      if (attempts < 25) {
+        window.setTimeout(tryScroll, 40);
+      }
+    };
+
+    tryScroll();
+    return () => {
+      cancelled = true;
+    };
+  }, [normalizedPath, hashFragment]);
+
   const navigate = (path: string) => {
-    const currentFull = `${window.location.pathname}${window.location.search}`;
+    const currentFull = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (currentFull !== path) {
       window.history.pushState(null, '', path);
     }
     setCurrentRoute(path);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (!path.includes('#')) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const handleOpenProduct = (product: ProductItem) => {
@@ -145,6 +195,16 @@ export default function App() {
             onOpenProduct={handleOpenProduct}
           />
         );
+      case '/login':
+        return <LoginPage onNavigate={navigate} />;
+      case '/forgot-password':
+        return <ForgotPasswordPage onNavigate={navigate} />;
+      case '/reset-password':
+        return <ResetPasswordPage onNavigate={navigate} token={resetToken} />;
+      case '/cabinet':
+        return <CabinetPage onNavigate={navigate} />;
+      case '/admin':
+        return <AdminPage onNavigate={navigate} />;
       case '/':
       case '/home':
         return (
@@ -159,14 +219,16 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-clip flex flex-col bg-[#F3F4F1] text-[#202623] selection:bg-[#197A59]/20 selection:text-[#202623]">
-      <Header currentPath={normalizedPath} onNavigate={navigate} />
-      <main className="flex-1 min-w-0">
-        <Suspense fallback={<RouteLoadingFallback />}>
-          {renderCurrentView()}
-        </Suspense>
-      </main>
-      <Footer onNavigate={navigate} />
-    </div>
+    <AuthProvider>
+      <div className="min-h-screen overflow-x-clip flex flex-col bg-[#F3F4F1] text-[#202623] selection:bg-[#197A59]/20 selection:text-[#202623]">
+        <Header currentPath={normalizedPath} onNavigate={navigate} />
+        <main className="flex-1 min-w-0">
+          <Suspense fallback={<RouteLoadingFallback />}>
+            {renderCurrentView()}
+          </Suspense>
+        </main>
+        <Footer onNavigate={navigate} />
+      </div>
+    </AuthProvider>
   );
 }

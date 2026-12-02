@@ -1,45 +1,35 @@
+import 'dotenv/config';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { getDb, initDatabase, type DbUserRow, type InquiryType } from './server/db.ts';
+import {
+  generateTemporaryPassword,
+  hashPassword,
+  isSameOriginRequest,
+  isValidEmail,
+  normalizeEmail,
+  stripControlChars,
+} from './server/security.ts';
+import {
+  getPublicAppUrl,
+  isSmtpConfigured,
+  sendExistingAccountInquiryEmail,
+  sendNewAccountInquiryEmail,
+  sendOwnerNotificationEmail,
+} from './server/mailer.ts';
+import { registerAuthRoutes } from './server/authRoutes.ts';
+import { registerPortalRoutes } from './server/portalRoutes.ts';
+import { registerAdminRoutes } from './server/adminRoutes.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-interface InquiryRecord {
-  id: string;
-  type: 'product' | 'custom' | 'general';
-  subject: string;
-  productId?: string;
-  name: string;
-  contact: string;
-  message: string;
-  createdAt: string;
-}
-
-const inquiries: InquiryRecord[] = [];
-
-const MAX_INQUIRIES_IN_MEMORY = 500;
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 5;
 const inquiryRateBuckets = new Map<string, number[]>();
-
-function stripControlChars(value: string): string {
-  return value.replace(/[\r\n\0\u0000-\u001F\u007F]/g, ' ').trim();
-}
-
-function isSameOriginRequest(req: express.Request): boolean {
-  const originHeader = req.get('origin');
-  if (!originHeader) return true;
-  try {
-    const originHost = new URL(originHeader).host;
-    const expectedHost = (req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
-    return Boolean(expectedHost && originHost === expectedHost);
-  } catch {
-    return false;
-  }
-}
 
 function isRateLimited(ip: string): boolean {
   const now = Date.now();
@@ -62,7 +52,15 @@ function isRateLimited(ip: string): boolean {
   return false;
 }
 
+function getRequestOrigin(req: express.Request): string {
+  const proto = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+  const host = (req.get('x-forwarded-host') || req.get('host') || 'emetum.ru').split(',')[0].trim();
+  return `${proto}://${host}`;
+}
+
 async function startServer() {
+  initDatabase();
+
   const app = express();
   const port = Number(process.env.PORT) || 3000;
   const isProd = process.env.NODE_ENV === 'production';
@@ -77,7 +75,7 @@ async function startServer() {
     if (isProd) {
       res.setHeader(
         'Content-Security-Policy',
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",
       );
     }
     next();
@@ -98,16 +96,30 @@ async function startServer() {
   });
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok' });
+    try {
+      const db = getDb();
+      db.prepare('SELECT 1 AS ok').get();
+      res.json({
+        status: 'ok',
+        db: 'ready',
+        smtpConfigured: isSmtpConfigured(),
+      });
+    } catch {
+      res.status(503).json({ status: 'error', db: 'unavailable' });
+    }
   });
 
-  app.post('/api/inquiries', (req, res) => {
+  registerAuthRoutes(app);
+  registerPortalRoutes(app);
+  registerAdminRoutes(app);
+
+  app.post('/api/inquiries', async (req, res) => {
     if (!isSameOriginRequest(req)) {
       res.status(403).json({ error: 'Запрос отклонён политикой безопасности.' });
       return;
     }
 
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
 
     // Honeypot anti-bot field: silently accept without storing
     if (typeof body.website === 'string' && body.website.trim().length > 0) {
@@ -128,13 +140,22 @@ async function startServer() {
     }
 
     const name = typeof body.name === 'string' ? stripControlChars(body.name) : '';
-    const contact = typeof body.contact === 'string' ? stripControlChars(body.contact) : '';
+    const rawEmail =
+      typeof body.email === 'string'
+        ? normalizeEmail(body.email)
+        : typeof body.contact === 'string'
+          ? normalizeEmail(body.contact)
+          : '';
+    const secondaryContact =
+      typeof body.secondaryContact === 'string'
+        ? stripControlChars(body.secondaryContact).slice(0, 160)
+        : '';
     const message = typeof body.message === 'string' ? body.message.replace(/\0/g, '').trim() : '';
     const subjectRaw = typeof body.subject === 'string' ? stripControlChars(body.subject) : '';
     const subject = subjectRaw ? subjectRaw.slice(0, 200) : 'Обращение на сайт EMETUM';
     const rawProductId = typeof body.productId === 'string' ? body.productId.trim() : '';
-    const productId = /^[a-z0-9-]{1,64}$/.test(rawProductId) ? rawProductId : undefined;
-    const type: InquiryRecord['type'] =
+    const productId = /^[a-z0-9-]{1,64}$/.test(rawProductId) ? rawProductId : null;
+    const type: InquiryType =
       body.type === 'product' || body.type === 'custom' ? body.type : 'general';
 
     if (body.consent !== true) {
@@ -147,8 +168,10 @@ async function startServer() {
       return;
     }
 
-    if (!contact || contact.length < 4 || contact.length > 160) {
-      res.status(400).json({ error: 'Укажите контакт для ответа (от 4 до 160 символов).' });
+    if (!isValidEmail(rawEmail)) {
+      res.status(400).json({
+        error: 'Укажите корректный email — на него придут ответ и доступ в личный кабинет.',
+      });
       return;
     }
 
@@ -157,26 +180,126 @@ async function startServer() {
       return;
     }
 
-    const inquiry: InquiryRecord = {
-      id: `EM-${String(inquiries.length + 101).padStart(4, '0')}`,
-      type,
-      subject,
-      productId,
-      name,
-      contact,
-      message,
-      createdAt: new Date().toISOString(),
-    };
+    const db = getDb();
+    const nowIso = new Date().toISOString();
+    const existingUser = db
+      .prepare('SELECT * FROM users WHERE email = ?')
+      .get(rawEmail) as DbUserRow | undefined;
 
-    inquiries.push(inquiry);
-    if (inquiries.length > MAX_INQUIRIES_IN_MEMORY) {
-      inquiries.shift();
+    let tempPassword: string | null = null;
+    let newPasswordHash = '';
+    if (!existingUser) {
+      tempPassword = generateTemporaryPassword(12);
+      newPasswordHash = await hashPassword(tempPassword);
     }
+
+    let inquiryCode = '';
+    let userId: number;
+    let accountCreated = false;
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if (existingUser) {
+        userId = Number(existingUser.id);
+        if (secondaryContact && !existingUser.secondary_contact) {
+          db.prepare('UPDATE users SET secondary_contact = ?, updated_at = ? WHERE id = ?').run(
+            secondaryContact,
+            nowIso,
+            userId,
+          );
+        }
+      } else {
+        const userInsert = db
+          .prepare(
+            `INSERT INTO users (email, name, secondary_contact, role, password_hash, must_change_password, created_at, updated_at)
+             VALUES (?, ?, ?, 'client', ?, 1, ?, ?)`,
+          )
+          .run(rawEmail, name, secondaryContact, newPasswordHash, nowIso, nowIso);
+        userId = Number(userInsert.lastInsertRowid);
+        accountCreated = true;
+      }
+
+      const maxRow = db.prepare('SELECT COALESCE(MAX(id), 0) AS maxId FROM inquiries').get() as {
+        maxId: number;
+      };
+      inquiryCode = `EM-${String(Number(maxRow.maxId) + 101).padStart(4, '0')}`;
+
+      const inquiryInsert = db
+        .prepare(
+          `INSERT INTO inquiries (
+            code, user_id, type, subject, product_id, status,
+            contact_name, contact_email, secondary_contact, initial_message,
+            created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          inquiryCode,
+          userId,
+          type,
+          subject,
+          productId,
+          name,
+          rawEmail,
+          secondaryContact,
+          message,
+          nowIso,
+          nowIso,
+        );
+
+      const inquiryId = Number(inquiryInsert.lastInsertRowid);
+
+      db.prepare(
+        `INSERT INTO messages (entity_type, entity_id, author_id, author_role, author_name, body, is_internal, created_at)
+         VALUES ('inquiry', ?, ?, 'client', ?, ?, 0, ?)`,
+      ).run(inquiryId, userId, name, message, nowIso);
+
+      db.exec('COMMIT');
+    } catch (err) {
+      try {
+        db.exec('ROLLBACK');
+      } catch {
+        // Ignore rollback failure
+      }
+      console.error('[inquiries] Failed to persist inquiry:', err);
+      res.status(500).json({ error: 'Не удалось сохранить заявку. Попробуйте позже.' });
+      return;
+    }
+
+    const baseUrl = getPublicAppUrl(getRequestOrigin(req));
+    const clientMailResult =
+      accountCreated && tempPassword
+        ? await sendNewAccountInquiryEmail({
+            to: rawEmail,
+            name,
+            inquiryCode,
+            subject,
+            tempPassword,
+            baseUrl,
+          })
+        : await sendExistingAccountInquiryEmail({
+            to: rawEmail,
+            name: existingUser?.name || name,
+            inquiryCode,
+            subject,
+            baseUrl,
+          });
+
+    await sendOwnerNotificationEmail({
+      inquiryCode,
+      clientName: name,
+      clientEmail: rawEmail,
+      secondaryContact,
+      subject,
+      message,
+      baseUrl,
+    });
 
     res.status(201).json({
       ok: true,
-      id: inquiry.id,
-      receivedAt: inquiry.createdAt,
+      id: inquiryCode,
+      receivedAt: nowIso,
+      accountCreated,
+      emailDelivery: clientMailResult.status,
     });
   });
 

@@ -95,7 +95,7 @@ export function getRouteSeo(rawPath: string): RouteSeoData {
         canonicalPath: '/products',
         title: 'Продукты и решения для бизнеса — EMETUM',
         description:
-          'Проверенные веб-сервисы из практики EMETUM и разработка под заказ: KSELIPRO SYSTEM, PVZ Checkin Web, CarpetLAB и индивидуальные системы учёта.',
+          'Веб-сервисы и разработка Telegram-ботов под разные виды бизнеса и требования: KSELIPRO SYSTEM, PVZ Checkin Web, CarpetLAB, SKLADIN и индивидуальные системы учёта.',
         robots: 'index, follow',
         ogType: 'website',
         breadcrumbs: [
@@ -104,8 +104,11 @@ export function getRouteSeo(rawPath: string): RouteSeoData {
         ],
         fallbackH1: 'Продукты и решения для бизнеса',
         fallbackLead:
-          'Готовые сервисы из собственной практики и индивидуальная разработка систем учёта, раскроя и аналитики под задачи компании.',
-        fallbackDetails: PRODUCTS.map((item) => `${item.name} — ${item.shortDescription}`),
+          'Готовые веб-сервисы из собственной практики, разработка чат-ботов в Telegram под любые требования и индивидуальные системы учёта под задачи компании.',
+        fallbackDetails: [
+          ...PRODUCTS.map((item) => `${item.name} — ${item.shortDescription}`),
+          'Чат-боты в Telegram — разработка клиентских и внутренних ботов, Mini Apps и интеграций с 1С, CRM и складом под любые требования бизнеса.',
+        ],
       };
 
     case '/about':
@@ -210,6 +213,81 @@ export function getRouteSeo(rawPath: string): RouteSeoData {
         breadcrumbs: [{ name: 'Главная', path: '/' }],
         fallbackH1: 'Выбор цветовой политики EMETUM',
         fallbackLead: 'Служебный раздел сравнения цветовых вариантов главной страницы.',
+      };
+
+    case '/login':
+      return {
+        canonicalPath: '/login',
+        title: 'Вход в личный кабинет — EMETUM',
+        description: 'Вход в личный кабинет клиента и панель управления проектами EMETUM.',
+        robots: 'noindex, nofollow',
+        ogType: 'website',
+        breadcrumbs: [
+          { name: 'Главная', path: '/' },
+          { name: 'Вход', path: '/login' },
+        ],
+        fallbackH1: 'Вход в кабинет EMETUM',
+        fallbackLead: 'Авторизация клиентов и команды проекта EMETUM.',
+      };
+
+    case '/forgot-password':
+      return {
+        canonicalPath: '/forgot-password',
+        title: 'Восстановление пароля — EMETUM',
+        description: 'Запрос ссылки на восстановление пароля от личного кабинета EMETUM.',
+        robots: 'noindex, nofollow',
+        ogType: 'website',
+        breadcrumbs: [
+          { name: 'Главная', path: '/' },
+          { name: 'Восстановление пароля', path: '/forgot-password' },
+        ],
+        fallbackH1: 'Восстановление пароля',
+        fallbackLead: 'Восстановление доступа к личному кабинету EMETUM по email.',
+      };
+
+    case '/reset-password':
+      return {
+        canonicalPath: '/reset-password',
+        title: 'Установка нового пароля — EMETUM',
+        description: 'Установка нового постоянного пароля для личного кабинета EMETUM.',
+        robots: 'noindex, nofollow',
+        ogType: 'website',
+        breadcrumbs: [
+          { name: 'Главная', path: '/' },
+          { name: 'Новый пароль', path: '/reset-password' },
+        ],
+        fallbackH1: 'Установка нового пароля',
+        fallbackLead: 'Задайте новый постоянный пароль для доступа к кабинету EMETUM.',
+      };
+
+    case '/cabinet':
+      return {
+        canonicalPath: '/cabinet',
+        title: 'Личный кабинет клиента — EMETUM',
+        description: 'Личный кабинет клиента EMETUM: заявки, переписка и ход реализации проектов.',
+        robots: 'noindex, nofollow',
+        ogType: 'website',
+        breadcrumbs: [
+          { name: 'Главная', path: '/' },
+          { name: 'Личный кабинет', path: '/cabinet' },
+        ],
+        fallbackH1: 'Личный кабинет клиента EMETUM',
+        fallbackLead: 'Закрытый раздел для отслеживания заявок и реализации проектов.',
+      };
+
+    case '/admin':
+      return {
+        canonicalPath: '/admin',
+        title: 'Кабинет собственника — EMETUM',
+        description: 'Административный кабинет собственника проекта EMETUM.',
+        robots: 'noindex, nofollow',
+        ogType: 'website',
+        breadcrumbs: [
+          { name: 'Главная', path: '/' },
+          { name: 'Кабинет собственника', path: '/admin' },
+        ],
+        fallbackH1: 'Кабинет собственника EMETUM',
+        fallbackLead: 'Закрытый раздел управления заявками и проектами EMETUM.',
       };
 
     case '/':

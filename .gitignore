@@ -2,6 +2,12 @@ node_modules/
 build/
 dist/
 coverage/
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.zip
 .DS_Store
 *.log
 .env*

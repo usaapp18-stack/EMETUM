@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Mail, Menu, X, ArrowUpRight } from 'lucide-react';
+import { ChevronDown, Mail, Menu, X, ArrowUpRight, User } from 'lucide-react';
 import { EmetumLogo } from '../brand/EmetumLogo';
 import { Button } from '../ui/Button';
 import { AppLink } from '../ui/AppLink';
 import { PRODUCTS } from '../../data/products';
+import { useAuth } from '../../context/AuthContext';
 
 interface HeaderProps {
   currentPath: string;
@@ -11,10 +12,18 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({ currentPath, onNavigate }) => {
+  const { user } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [productsMenuOpen, setProductsMenuOpen] = useState(false);
   const closeTimerRef = useRef<number | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+
+  const accountPath = user ? (user.role === 'admin' ? '/admin' : '/cabinet') : '/login';
+  const accountLabel = user
+    ? user.role === 'admin'
+      ? 'Кабинет собственника EMETUM'
+      : 'Личный кабинет клиента'
+    : 'Войти в личный кабинет';
 
   const readyProducts = PRODUCTS.filter((p) => !p.isCustom);
   const featuredProducts = readyProducts.filter((p) => p.isFeatured).slice(0, 4);
@@ -73,6 +82,9 @@ export const Header: React.FC<HeaderProps> = ({ currentPath, onNavigate }) => {
   }, []);
 
   const cleanPath = currentPath.split('?')[0];
+  const isAccountActive = ['/login', '/forgot-password', '/reset-password', '/cabinet', '/admin'].includes(
+    cleanPath,
+  );
 
   return (
     <header className="sticky top-0 z-50 w-full bg-[#F3F4F1]/94 backdrop-blur-md transition-colors">
@@ -187,6 +199,13 @@ export const Header: React.FC<HeaderProps> = ({ currentPath, onNavigate }) => {
                                 Весь каталог ({readyProducts.length}) →
                               </AppLink>
                               <AppLink
+                                to="/products#telegram-bots"
+                                onNavigate={handleNavClick}
+                                className="min-h-[44px] inline-flex items-center text-left text-xs font-semibold uppercase tracking-[0.06em] text-[#2C3430] hover:text-[#136045] transition-colors"
+                              >
+                                Чат-боты в Telegram →
+                              </AppLink>
+                              <AppLink
                                 to="/individual-solutions"
                                 onNavigate={handleNavClick}
                                 className="min-h-[44px] inline-flex items-center text-left text-xs font-semibold uppercase tracking-[0.06em] text-[#2C3430] hover:text-[#136045] transition-colors"
@@ -230,8 +249,8 @@ export const Header: React.FC<HeaderProps> = ({ currentPath, onNavigate }) => {
           })}
         </nav>
 
-        {/* Zone 3: Single Primary Action (contrast-safe chamfered CTA + Mail icon) */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Zone 3: Primary CTA + Portal User Icon */}
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
           <div className="hidden sm:block">
             <Button
               size="sm"
@@ -244,6 +263,20 @@ export const Header: React.FC<HeaderProps> = ({ currentPath, onNavigate }) => {
               <span>Обсудить задачу</span>
             </Button>
           </div>
+
+          <AppLink
+            to={accountPath}
+            onNavigate={handleNavClick}
+            aria-label={accountLabel}
+            title={accountLabel}
+            className={`min-w-[44px] min-h-[44px] inline-flex items-center justify-center border transition-colors focus-visible:outline-2 focus-visible:outline-[#136045] focus-visible:outline-offset-2 ${
+              isAccountActive || user
+                ? 'bg-[#202623] border-[#202623] text-[#54CFA3]'
+                : 'bg-white/80 border-[#202623]/20 text-[#202623] hover:border-[#136045] hover:text-[#136045]'
+            }`}
+          >
+            <User className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
+          </AppLink>
 
           {/* Mobile / Tablet Menu Toggle */}
           <button
@@ -297,6 +330,13 @@ export const Header: React.FC<HeaderProps> = ({ currentPath, onNavigate }) => {
                           {product.name}
                         </AppLink>
                       ))}
+                      <AppLink
+                        to="/products#telegram-bots"
+                        onNavigate={handleNavClick}
+                        className="min-h-[44px] flex items-center text-left px-3 py-2 text-sm font-medium text-[#136045] hover:text-[#183B2E] transition-colors"
+                      >
+                        Чат-боты в Telegram →
+                      </AppLink>
                     </div>
                   )}
                 </div>
@@ -304,7 +344,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPath, onNavigate }) => {
             })}
           </nav>
 
-          <div className="pt-3 border-t border-[#202623]/12">
+          <div className="pt-3 border-t border-[#202623]/12 flex flex-col gap-2.5">
             <Button
               size="md"
               variant="primary"
@@ -315,6 +355,15 @@ export const Header: React.FC<HeaderProps> = ({ currentPath, onNavigate }) => {
               <Mail className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>Обсудить задачу</span>
             </Button>
+
+            <AppLink
+              to={accountPath}
+              onNavigate={handleNavClick}
+              className="min-h-[44px] w-full px-4 py-2.5 border border-[#202623]/20 bg-white text-[#202623] text-xs font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-2 hover:border-[#136045] hover:text-[#136045] transition-colors"
+            >
+              <User className="w-4 h-4 text-[#136045] shrink-0" strokeWidth={1.85} aria-hidden="true" />
+              <span>{user ? (user.role === 'admin' ? 'Кабинет собственника' : 'Личный кабинет') : 'Войти в кабинет'}</span>
+            </AppLink>
           </div>
         </div>
       )}
