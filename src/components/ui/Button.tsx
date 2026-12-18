@@ -5,6 +5,8 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
   href?: string;
+  target?: string;
+  rel?: string;
   onNavigate?: (path: string) => void;
   children: React.ReactNode;
 }
@@ -14,6 +16,8 @@ export const Button: React.FC<ButtonProps> = ({
   size = 'md',
   isLoading = false,
   href,
+  target,
+  rel,
   onNavigate,
   onClick,
   className = '',
@@ -40,8 +44,12 @@ export const Button: React.FC<ButtonProps> = ({
   const sharedClassName = `inline-flex items-center justify-center max-w-full font-sans leading-tight sm:leading-none cursor-pointer select-none whitespace-normal text-center sm:whitespace-nowrap shrink-0 transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-[#136045] focus-visible:outline-offset-2 ${sizeClasses[size]} ${variantClasses[variant]} ${className}`;
 
   if (href && !disabled && !isLoading) {
+    const isExternal = /^https?:\/\//i.test(href) || target === '_blank';
+    const resolvedRel = rel ?? (target === '_blank' ? 'noopener noreferrer' : undefined);
+
     const handleAnchorClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
       if (
+        isExternal ||
         e.metaKey ||
         e.ctrlKey ||
         e.shiftKey ||
@@ -56,7 +64,13 @@ export const Button: React.FC<ButtonProps> = ({
     };
 
     return (
-      <a href={href} onClick={handleAnchorClick} className={sharedClassName}>
+      <a
+        href={href}
+        target={target}
+        rel={resolvedRel}
+        onClick={handleAnchorClick}
+        className={sharedClassName}
+      >
         {children}
       </a>
     );

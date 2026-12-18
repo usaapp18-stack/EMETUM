@@ -33,6 +33,7 @@ export interface ProductItem {
   detailText: string;
   impact?: string;
   slug: string;
+  externalUrl?: string;
   actionText: string;
   isCustom?: boolean;
   focus?: string;

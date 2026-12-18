@@ -1,8 +1,10 @@
 import React, { lazy, Suspense } from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import { SectionContainer } from '../components/ui/SectionContainer';
 import { Button } from '../components/ui/Button';
 import { AppLink } from '../components/ui/AppLink';
 import { ProductBlueprintVisual } from '../components/visuals/ProductBlueprintVisual';
+import { getSafeExternalUrl } from '../data/products';
 import { ProductItem } from '../types';
 
 const KseliproDashboardShowcase = lazy(() =>
@@ -42,6 +44,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     product.showcaseType === 'skladin';
 
   const connectPath = `/contacts?product=${encodeURIComponent(product.id)}`;
+  const safeExternalUrl = getSafeExternalUrl(product.externalUrl);
 
   const scrollToShowcase = () => {
     const el = document.getElementById('product-showcase');
@@ -104,23 +107,48 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   Запросить демо и доступ →
                 </Button>
               </span>
+              {safeExternalUrl && (
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  href={safeExternalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="gap-2"
+                >
+                  <span>Перейти на сайт</span>
+                  <ArrowUpRight className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                </Button>
+              )}
               {hasShowcase ? (
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  onClick={scrollToShowcase}
-                >
-                  Посмотреть экран в работе
-                </Button>
+                safeExternalUrl ? (
+                  <button
+                    type="button"
+                    onClick={scrollToShowcase}
+                    className="min-h-[44px] inline-flex items-center text-xs font-bold uppercase tracking-[0.08em] text-[#202623] hover:text-[#136045] underline underline-offset-4 decoration-[#197A59] transition-colors cursor-pointer py-2"
+                  >
+                    Посмотреть экран в работе ↓
+                  </button>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    onClick={scrollToShowcase}
+                  >
+                    Посмотреть экран в работе
+                  </Button>
+                )
               ) : (
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  href="/products"
-                  onNavigate={onNavigate}
-                >
-                  К списку продуктов
-                </Button>
+                !safeExternalUrl && (
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    href="/products"
+                    onNavigate={onNavigate}
+                  >
+                    К списку продуктов
+                  </Button>
+                )
               )}
             </div>
           </div>
@@ -257,6 +285,17 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     Подключить {product.name} →
                   </Button>
                 </span>
+                {safeExternalUrl && (
+                  <a
+                    href={safeExternalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[44px] inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.1em] text-[#54CFA3] hover:text-[#F3F4F1] py-2 underline underline-offset-4 decoration-[#54CFA3] transition-colors"
+                  >
+                    <span>Сайт сервиса</span>
+                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  </a>
+                )}
                 <AppLink
                   to="/products"
                   onNavigate={onNavigate}

@@ -1,6 +1,7 @@
 import React from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { ProductItem } from '../../types';
+import { getSafeExternalUrl } from '../../data/products';
 import { ProductBlueprintVisual } from '../visuals/ProductBlueprintVisual';
 
 interface ProductCardProps {
@@ -14,6 +15,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   onSelect,
   compact = false,
 }) => {
+  const safeExternalUrl = getSafeExternalUrl(product.externalUrl);
+
   const handleNavigate = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
@@ -68,15 +71,38 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       </div>
 
       {/* Action Footer */}
-      <div className="w-full pt-3 mt-5 border-t border-[#202623]/12 flex items-center justify-between">
-        <a
-          href={product.slug}
-          onClick={handleNavigate}
-          className="min-h-[44px] typo-body-sm font-bold uppercase tracking-[0.06em] text-[12px] text-[#202623] group-hover:text-[#136045] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-        >
-          <span>{product.actionText}</span>
-          <ArrowRight className="w-3.5 h-3.5 text-[#197A59] transition-transform duration-200 group-hover:translate-x-0.5" strokeWidth={2} aria-hidden="true" />
-        </a>
+      <div className="w-full pt-3 mt-5 border-t border-[#202623]/12 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        {safeExternalUrl ? (
+          <>
+            <a
+              href={safeExternalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] typo-body-sm font-bold uppercase tracking-[0.06em] text-[12px] text-[#136045] hover:text-[#202623] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>Перейти на сайт</span>
+              <ArrowUpRight className="w-3.5 h-3.5 text-[#197A59]" strokeWidth={2} aria-hidden="true" />
+            </a>
+
+            <a
+              href={product.slug}
+              onClick={handleNavigate}
+              className="min-h-[44px] text-[12px] font-semibold text-[#4B544F] hover:text-[#202623] inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>Описание</span>
+              <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+            </a>
+          </>
+        ) : (
+          <a
+            href={product.slug}
+            onClick={handleNavigate}
+            className="min-h-[44px] typo-body-sm font-bold uppercase tracking-[0.06em] text-[12px] text-[#202623] group-hover:text-[#136045] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+          >
+            <span>{product.actionText}</span>
+            <ArrowRight className="w-3.5 h-3.5 text-[#197A59] transition-transform duration-200 group-hover:translate-x-0.5" strokeWidth={2} aria-hidden="true" />
+          </a>
+        )}
       </div>
     </article>
   );
