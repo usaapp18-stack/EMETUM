@@ -20,6 +20,7 @@ import {
   sendOwnerActivityEmail,
   sendOwnerNotificationEmail,
 } from './mailer.ts';
+import { notifyTelegramAdmin } from './telegram.ts';
 
 interface DbInquiryRow {
   id: number;
@@ -461,15 +462,26 @@ export function registerPortalRoutes(app: express.Express): void {
     }
 
     const baseUrl = getPublicAppUrl(getRequestOrigin(req));
-    await sendOwnerNotificationEmail({
-      inquiryCode,
-      clientName: user.name,
-      clientEmail: user.email,
-      secondaryContact: user.secondaryContact,
-      subject,
-      message,
-      baseUrl,
-    });
+    await Promise.allSettled([
+      sendOwnerNotificationEmail({
+        inquiryCode,
+        clientName: user.name,
+        clientEmail: user.email,
+        secondaryContact: user.secondaryContact,
+        subject,
+        message,
+        baseUrl,
+      }),
+      notifyTelegramAdmin({
+        title: `Новая заявка из кабинета ${inquiryCode}`,
+        senderName: user.name,
+        senderEmail: user.email,
+        senderContact: user.secondaryContact,
+        requestLabel: `${inquiryCode} · ${subject}${productId ? ` (${productId})` : ''}`,
+        details: message,
+        linkUrl: `${baseUrl}/admin`,
+      }),
+    ]);
 
     res.status(201).json({
       ok: true,
@@ -540,13 +552,24 @@ export function registerPortalRoutes(app: express.Express): void {
       .get(insertedMessageId) as unknown as DbMessageRow;
 
     const baseUrl = getPublicAppUrl(getRequestOrigin(req));
-    await sendOwnerActivityEmail({
-      heading: `Новое сообщение по заявке ${inquiry.code}`,
-      clientName: user.name,
-      clientEmail: user.email,
-      details: `Тема: ${inquiry.subject}\n\n${messageBody}`,
-      baseUrl,
-    });
+    await Promise.allSettled([
+      sendOwnerActivityEmail({
+        heading: `Новое сообщение по заявке ${inquiry.code}`,
+        clientName: user.name,
+        clientEmail: user.email,
+        details: `Тема: ${inquiry.subject}\n\n${messageBody}`,
+        baseUrl,
+      }),
+      notifyTelegramAdmin({
+        title: `Новое сообщение по заявке ${inquiry.code}`,
+        senderName: user.name,
+        senderEmail: user.email,
+        senderContact: user.secondaryContact,
+        requestLabel: `${inquiry.code} · ${inquiry.subject}`,
+        details: messageBody,
+        linkUrl: `${baseUrl}/admin`,
+      }),
+    ]);
 
     res.status(201).json({
       ok: true,
@@ -650,13 +673,24 @@ export function registerPortalRoutes(app: express.Express): void {
       .get(insertedMessageId) as unknown as DbMessageRow;
 
     const baseUrl = getPublicAppUrl(getRequestOrigin(req));
-    await sendOwnerActivityEmail({
-      heading: `Новое сообщение в проекте ${projectRow.code}`,
-      clientName: user.name,
-      clientEmail: user.email,
-      details: `Проект: ${projectRow.title}\n\n${messageBody}`,
-      baseUrl,
-    });
+    await Promise.allSettled([
+      sendOwnerActivityEmail({
+        heading: `Новое сообщение в проекте ${projectRow.code}`,
+        clientName: user.name,
+        clientEmail: user.email,
+        details: `Проект: ${projectRow.title}\n\n${messageBody}`,
+        baseUrl,
+      }),
+      notifyTelegramAdmin({
+        title: `Сообщение клиента в проекте ${projectRow.code}`,
+        senderName: user.name,
+        senderEmail: user.email,
+        senderContact: user.secondaryContact,
+        requestLabel: `${projectRow.code} · ${projectRow.title}`,
+        details: messageBody,
+        linkUrl: `${baseUrl}/admin`,
+      }),
+    ]);
 
     res.status(201).json({
       ok: true,
@@ -760,16 +794,30 @@ export function registerPortalRoutes(app: express.Express): void {
       .all(projectId) as unknown as DbMessageRow[];
 
     const baseUrl = getPublicAppUrl(getRequestOrigin(req));
-    await sendOwnerActivityEmail({
-      heading:
-        decision === 'approve'
-          ? `Этап согласован в проекте ${projectRow.code}`
-          : `Запрос доработок по проекту ${projectRow.code}`,
-      clientName: user.name,
-      clientEmail: user.email,
-      details: systemBody,
-      baseUrl,
-    });
+    await Promise.allSettled([
+      sendOwnerActivityEmail({
+        heading:
+          decision === 'approve'
+            ? `Этап согласован в проекте ${projectRow.code}`
+            : `Запрос доработок по проекту ${projectRow.code}`,
+        clientName: user.name,
+        clientEmail: user.email,
+        details: systemBody,
+        baseUrl,
+      }),
+      notifyTelegramAdmin({
+        title:
+          decision === 'approve'
+            ? `Этап согласован в проекте ${projectRow.code}`
+            : `Запрошены доработки в проекте ${projectRow.code}`,
+        senderName: user.name,
+        senderEmail: user.email,
+        senderContact: user.secondaryContact,
+        requestLabel: `${projectRow.code} · ${projectRow.title} / Этап: ${milestoneRow.title}`,
+        details: feedback || systemBody,
+        linkUrl: `${baseUrl}/admin`,
+      }),
+    ]);
 
     res.json({
       ok: true,

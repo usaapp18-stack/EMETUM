@@ -216,6 +216,18 @@ export interface EmailOutboxRecord {
   createdAt: string;
 }
 
+export interface TelegramBotSettingsStatus {
+  enabled: boolean;
+  chatId: string;
+  hasBotToken: boolean;
+  botTokenMasked: string;
+  source: 'admin_panel' | 'env' | 'none';
+  configured: boolean;
+  lastSentAt: string;
+  lastError: string;
+  updatedAt: string;
+}
+
 export interface AdminOverviewData {
   stats: {
     inquiriesTotal: number;
@@ -228,6 +240,7 @@ export interface AdminOverviewData {
     clientsCount: number;
   };
   smtpConfigured: boolean;
+  telegram: TelegramBotSettingsStatus;
   inquiries: AdminInquirySummary[];
   projects: AdminProject[];
   clients: AdminClientSummary[];

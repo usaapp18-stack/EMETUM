@@ -7,6 +7,8 @@ import {
   LogOut,
   Mail,
   Plus,
+  Send,
+  Settings,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -38,7 +40,7 @@ interface AdminPageProps {
   onNavigate: (path: string) => void;
 }
 
-type AdminTab = 'inquiries' | 'projects' | 'clients' | 'outbox';
+type AdminTab = 'inquiries' | 'projects' | 'clients' | 'outbox' | 'settings';
 type InquiryFilter = 'all' | 'active' | 'new' | 'converted' | 'closed';
 
 const EMAIL_TEMPLATE_LABELS: Record<string, string> = {
@@ -125,6 +127,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate }) => {
   const [confirmDeleteMsId, setConfirmDeleteMsId] = useState<number | null>(null);
   const [busyMsId, setBusyMsId] = useState<number | null>(null);
 
+  // Telegram bot settings state
+  const [tgEnabled, setTgEnabled] = useState(false);
+  const [tgChatId, setTgChatId] = useState('');
+  const [tgBotTokenInput, setTgBotTokenInput] = useState('');
+  const [tgSaving, setTgSaving] = useState(false);
+  const [tgTesting, setTgTesting] = useState(false);
+  const [tgSendingDigest, setTgSendingDigest] = useState(false);
+  const [tgNotice, setTgNotice] = useState('');
+  const [tgError, setTgError] = useState('');
+
   useEffect(() => {
     if (!loading && !user) {
       onNavigate('/login');
@@ -143,6 +155,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate }) => {
       }
       const data = (await response.json()) as AdminOverviewData;
       setOverview(data);
+      if (data.telegram) {
+        setTgEnabled(data.telegram.enabled);
+        setTgChatId(data.telegram.chatId);
+      }
       setSelectedInquiryId((prev) => {
         if (prev && data.inquiries.some((i) => i.id === prev)) return prev;
         return data.inquiries[0]?.id ?? null;
@@ -567,6 +583,125 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate }) => {
     }
   };
 
+  const handleSaveTelegramSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTgNotice('');
+    setTgError('');
+    setTgSaving(true);
+    try {
+      const response = await authFetch('/api/admin/telegram', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          enabled: tgEnabled,
+          chatId: tgChatId.trim(),
+          botToken: tgBotTokenInput.trim() || undefined,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setTgError(data?.error || 'Не удалось сохранить настройки Telegram-бота.');
+        return;
+      }
+      setTgBotTokenInput('');
+      setTgNotice('Настройки Telegram-бота сохранены.');
+      if (data.telegram) {
+        setOverview((prev) => (prev ? { ...prev, telegram: data.telegram } : prev));
+        setTgEnabled(Boolean(data.telegram.enabled));
+        setTgChatId(data.telegram.chatId || '');
+      }
+    } catch {
+      setTgError('Ошибка соединения с сервером.');
+    } finally {
+      setTgSaving(false);
+    }
+  };
+
+  const handleClearTelegramToken = async () => {
+    setTgNotice('');
+    setTgError('');
+    setTgSaving(true);
+    try {
+      const response = await authFetch('/api/admin/telegram', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          enabled: false,
+          chatId: tgChatId.trim(),
+          clearToken: true,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setTgError(data?.error || 'Не удалось очистить токен.');
+        return;
+      }
+      setTgBotTokenInput('');
+      setTgEnabled(false);
+      setTgNotice('Токен бота удалён из настроек.');
+      if (data.telegram) {
+        setOverview((prev) => (prev ? { ...prev, telegram: data.telegram } : prev));
+      }
+    } catch {
+      setTgError('Ошибка соединения с сервером.');
+    } finally {
+      setTgSaving(false);
+    }
+  };
+
+  const handleTestTelegram = async () => {
+    setTgNotice('');
+    setTgError('');
+    setTgTesting(true);
+    try {
+      const response = await authFetch('/api/admin/telegram/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chatId: tgChatId.trim() || undefined,
+          botToken: tgBotTokenInput.trim() || undefined,
+        }),
+      });
+      const data = await response.json();
+      if (data.telegram) {
+        setOverview((prev) => (prev ? { ...prev, telegram: data.telegram } : prev));
+      }
+      if (!response.ok) {
+        setTgError(data?.error || 'Не удалось отправить тестовое сообщение.');
+        return;
+      }
+      setTgNotice('Тестовое сообщение и список открытых задач отправлены в Telegram.');
+    } catch {
+      setTgError('Ошибка соединения с сервером.');
+    } finally {
+      setTgTesting(false);
+    }
+  };
+
+  const handleSendTelegramDigest = async () => {
+    setTgNotice('');
+    setTgError('');
+    setTgSendingDigest(true);
+    try {
+      const response = await authFetch('/api/admin/telegram/digest', {
+        method: 'POST',
+      });
+      const data = await response.json();
+      if (data.telegram) {
+        setOverview((prev) => (prev ? { ...prev, telegram: data.telegram } : prev));
+      }
+      if (!response.ok) {
+        setTgError(data?.error || 'Не удалось отправить сводку в Telegram.');
+        return;
+      }
+      setTgNotice('Сводка открытых задач и заявок отправлена в Telegram.');
+    } catch {
+      setTgError('Ошибка соединения с сервером.');
+    } finally {
+      setTgSendingDigest(false);
+    }
+  };
+
   if (loading || !user) {
     return (
       <SectionContainer paddingY="lg">
@@ -767,6 +902,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate }) => {
           >
             <Mail className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>Журнал писем ({overview?.outbox.length ?? 0})</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'settings'}
+            onClick={() => setActiveTab('settings')}
+            className={`min-h-[44px] py-3 px-2 text-xs sm:text-[13px] font-bold uppercase tracking-[0.06em] inline-flex items-center gap-2 border-b-2 -mb-px transition-colors cursor-pointer ${
+              activeTab === 'settings'
+                ? 'border-[#197A59] text-[#202623]'
+                : 'border-transparent text-[#4B544F] hover:text-[#202623]'
+            }`}
+          >
+            <Settings className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>Настройки и Telegram</span>
           </button>
         </div>
 
@@ -1965,6 +2115,212 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate }) => {
                   </tbody>
                 </table>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 5: SETTINGS & TELEGRAM BOT */}
+        {activeTab === 'settings' && (
+          <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-7 bg-white border border-[#202623]/14 border-t-2 border-t-[#197A59] p-6 sm:p-8 space-y-6">
+              <div>
+                <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.08em] text-[#136045] mb-2">
+                  <Send className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Уведомления в Telegram</span>
+                </div>
+                <h2 className="typo-h3 text-[#202623] font-bold">
+                  Настройки Telegram-бота собственника
+                </h2>
+                <p className="typo-body-sm text-[#4B544F] mt-2 leading-relaxed">
+                  Укажите ваш числовой Telegram ID и токен бота от @BotFather. Бот будет присылать
+                  сообщения по проектам, входящим заявкам, новым ответам клиентов и актуальный список
+                  открытых задач.
+                </p>
+              </div>
+
+              <form onSubmit={handleSaveTelegramSettings} noValidate className="space-y-5">
+                <label className="flex items-start gap-3 p-4 bg-[#F7F8F5] border border-[#202623]/14 cursor-pointer min-h-[44px]">
+                  <input
+                    type="checkbox"
+                    checked={tgEnabled}
+                    onChange={(e) => setTgEnabled(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 shrink-0 accent-[#197A59]"
+                  />
+                  <div>
+                    <span className="typo-body-sm font-bold text-[#202623] block">
+                      Включить отправку уведомлений в Telegram
+                    </span>
+                    <span className="text-xs text-[#4B544F] block mt-0.5">
+                      Уведомления отправляются сразу при заявках, сообщениях клиентов и изменениях в
+                      проектах.
+                    </span>
+                  </div>
+                </label>
+
+                <div>
+                  <label
+                    htmlFor="admin-tg-chat-id"
+                    className="block typo-body-sm font-semibold text-[#202623] mb-1.5"
+                  >
+                    Ваш Telegram ID (или ID чата) <span className="text-[#136045]">*</span>
+                  </label>
+                  <input
+                    id="admin-tg-chat-id"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={24}
+                    value={tgChatId}
+                    onChange={(e) => setTgChatId(e.target.value)}
+                    placeholder="Например: 123456789"
+                    className="w-full px-4 py-2.5 bg-[#E7EAE4] text-[#202623] border border-[#202623]/20 focus:outline-none focus:border-[#136045] focus:ring-1 focus:ring-[#197A59] font-mono text-sm"
+                  />
+                  <p className="text-xs text-[#4B544F] mt-1.5">
+                    Свой ID можно узнать в Telegram через @userinfobot. Не забудьте предварительно
+                    нажать /start у вашего бота.
+                  </p>
+                </div>
+
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                    <label
+                      htmlFor="admin-tg-bot-token"
+                      className="block typo-body-sm font-semibold text-[#202623]"
+                    >
+                      Токен Telegram-бота
+                    </label>
+                    {overview?.telegram?.hasBotToken && (
+                      <span className="font-mono text-xs font-semibold text-[#136045]">
+                        Сохранён: {overview.telegram.botTokenMasked}
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    id="admin-tg-bot-token"
+                    type="password"
+                    autoComplete="off"
+                    maxLength={160}
+                    value={tgBotTokenInput}
+                    onChange={(e) => setTgBotTokenInput(e.target.value)}
+                    placeholder={
+                      overview?.telegram?.hasBotToken
+                        ? 'Оставьте пустым, чтобы не менять текущий токен'
+                        : '123456789:AAH...'
+                    }
+                    className="w-full px-4 py-2.5 bg-[#E7EAE4] text-[#202623] border border-[#202623]/20 focus:outline-none focus:border-[#136045] focus:ring-1 focus:ring-[#197A59] font-mono text-sm"
+                  />
+                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-[#4B544F]">
+                      Токен хранится только на сервере и не отображается в открытом виде.
+                    </p>
+                    {overview?.telegram?.hasBotToken && (
+                      <button
+                        type="button"
+                        disabled={tgSaving}
+                        onClick={() => void handleClearTelegramToken()}
+                        className="text-xs font-semibold text-red-700 hover:underline cursor-pointer"
+                      >
+                        Очистить токен
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {tgError && (
+                  <p className="typo-body-sm text-red-700 font-medium" role="alert">
+                    {tgError}
+                  </p>
+                )}
+                {tgNotice && (
+                  <div
+                    className="p-3.5 bg-[#E7EAE4] border border-[#136045]/45 flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-[#136045]"
+                    role="status"
+                  >
+                    <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={2} />
+                    <span>{tgNotice}</span>
+                  </div>
+                )}
+
+                <div className="pt-2 flex flex-wrap items-center gap-3">
+                  <Button type="submit" variant="primary" size="md" isLoading={tgSaving}>
+                    Сохранить настройки
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="md"
+                    isLoading={tgTesting}
+                    onClick={() => void handleTestTelegram()}
+                  >
+                    Проверить связь (тест)
+                  </Button>
+
+                  <button
+                    type="button"
+                    disabled={tgSendingDigest || !overview?.telegram?.configured}
+                    onClick={() => void handleSendTelegramDigest()}
+                    className="min-h-[44px] px-4 py-2 border border-[#202623]/20 bg-white text-xs font-bold uppercase tracking-[0.06em] text-[#202623] hover:border-[#136045] hover:text-[#136045] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  >
+                    {tgSendingDigest ? 'Отправка…' : 'Отправить сводку задач'}
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div className="lg:col-span-5 space-y-5">
+              <div className="bg-white border border-[#202623]/14 p-6 space-y-4">
+                <h3 className="typo-h4 text-[#202623] font-bold">Состояние подключения</h3>
+                <dl className="space-y-3 text-xs sm:text-sm">
+                  <div className="flex items-center justify-between gap-3 py-2 border-b border-[#202623]/10">
+                    <dt className="text-[#4B544F]">Статус</dt>
+                    <dd
+                      className={`font-bold ${
+                        overview?.telegram?.configured ? 'text-[#136045]' : 'text-[#4B544F]'
+                      }`}
+                    >
+                      {overview?.telegram?.configured ? 'Подключён и активен' : 'Не активен'}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-2 border-b border-[#202623]/10">
+                    <dt className="text-[#4B544F]">ID получателя</dt>
+                    <dd className="font-mono text-[#202623]">
+                      {overview?.telegram?.chatId || 'не указан'}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-2 border-b border-[#202623]/10">
+                    <dt className="text-[#4B544F]">Последняя отправка</dt>
+                    <dd className="font-mono text-[#202623]">
+                      {overview?.telegram?.lastSentAt
+                        ? formatPortalDate(overview.telegram.lastSentAt)
+                        : 'ещё не было'}
+                    </dd>
+                  </div>
+                </dl>
+
+                {overview?.telegram?.lastError && (
+                  <div className="p-3 bg-red-50 border border-red-700/30 text-xs text-red-800">
+                    <strong>Последняя ошибка Telegram API:</strong> {overview.telegram.lastError}
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-[#E7EAE4] border border-[#202623]/14 p-6 space-y-3">
+                <h3 className="text-sm font-bold text-[#202623]">Что присылает бот</h3>
+                <ul className="space-y-2 text-xs text-[#2C3430] leading-relaxed">
+                  <li>
+                    <strong>1. Кто написал и какой запрос:</strong> новые заявки с сайта и из ЛК, имя,
+                    email, доп. контакт, тема и текст сообщения.
+                  </li>
+                  <li>
+                    <strong>2. Всё по проектам:</strong> создание проектов, обновления статусов,
+                    сообщения клиентов в переписке, согласование или запрос доработок по этапам.
+                  </li>
+                  <li>
+                    <strong>3. Список открытых задач:</strong> в каждом уведомлении автоматически
+                    прикладывается актуальный список открытых этапов проектов и неразобранных заявок.
+                  </li>
+                </ul>
+              </div>
             </div>
           </div>
         )}

@@ -18,6 +18,12 @@ import {
   isSmtpConfigured,
   sendPortalUpdateEmail,
 } from './mailer.ts';
+import {
+  getTelegramPublicStatus,
+  notifyTelegramAdmin,
+  saveTelegramBotSettings,
+  sendTelegramTestOrDigest,
+} from './telegram.ts';
 
 interface DbInquiryRow {
   id: number;
@@ -341,10 +347,102 @@ export function registerAdminRoutes(app: express.Express): void {
     res.json({
       stats,
       smtpConfigured: isSmtpConfigured(),
+      telegram: getTelegramPublicStatus(),
       inquiries,
       projects,
       clients,
       outbox,
+    });
+  });
+
+  app.get('/api/admin/telegram', (req, res) => {
+    const admin = requireAdminAuth(req, res, false);
+    if (!admin) return;
+    res.json({
+      ok: true,
+      telegram: getTelegramPublicStatus(),
+    });
+  });
+
+  app.put('/api/admin/telegram', (req, res) => {
+    const admin = requireAdminAuth(req, res, true);
+    if (!admin) return;
+
+    const bodyObj = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const enabled = bodyObj.enabled === true;
+    const chatId = typeof bodyObj.chatId === 'string' ? stripControlChars(bodyObj.chatId) : '';
+    const botToken = typeof bodyObj.botToken === 'string' ? bodyObj.botToken.trim() : undefined;
+    const clearToken = bodyObj.clearToken === true;
+
+    const result = saveTelegramBotSettings({
+      enabled,
+      chatId,
+      botToken,
+      clearToken,
+    });
+
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      telegram: result.status,
+    });
+  });
+
+  app.post('/api/admin/telegram/test', async (req, res) => {
+    const admin = requireAdminAuth(req, res, true);
+    if (!admin) return;
+
+    const bodyObj = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const overrideChatId = typeof bodyObj.chatId === 'string' ? stripControlChars(bodyObj.chatId) : undefined;
+    const overrideBotToken = typeof bodyObj.botToken === 'string' ? bodyObj.botToken.trim() : undefined;
+    const baseUrl = getPublicAppUrl(getRequestOrigin(req));
+
+    const result = await sendTelegramTestOrDigest({
+      mode: 'test',
+      adminUrl: `${baseUrl}/admin`,
+      overrideChatId,
+      overrideBotToken,
+    });
+
+    if (!result.ok) {
+      res.status(400).json({
+        error: result.error,
+        telegram: getTelegramPublicStatus(),
+      });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      telegram: getTelegramPublicStatus(),
+    });
+  });
+
+  app.post('/api/admin/telegram/digest', async (req, res) => {
+    const admin = requireAdminAuth(req, res, true);
+    if (!admin) return;
+
+    const baseUrl = getPublicAppUrl(getRequestOrigin(req));
+    const result = await sendTelegramTestOrDigest({
+      mode: 'digest',
+      adminUrl: `${baseUrl}/admin`,
+    });
+
+    if (!result.ok) {
+      res.status(400).json({
+        error: result.error,
+        telegram: getTelegramPublicStatus(),
+      });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      telegram: getTelegramPublicStatus(),
     });
   });
 
@@ -659,16 +757,27 @@ export function registerAdminRoutes(app: express.Express): void {
       .prepare('SELECT * FROM projects WHERE id = ?')
       .get(projectId) as unknown as DbProjectRow;
 
-    if (inquiry.contact_email) {
-      const baseUrl = getPublicAppUrl(getRequestOrigin(req));
-      await sendPortalUpdateEmail({
-        to: inquiry.contact_email,
-        name: inquiry.contact_name,
-        heading: `Открыт проект ${projectCode}: ${title}`,
-        previewText: `По вашей заявке ${inquiry.code} создан рабочий проект «${title}». План этапов и обсуждение уже доступны в личном кабинете.`,
-        baseUrl,
-      });
-    }
+    const baseUrl = getPublicAppUrl(getRequestOrigin(req));
+    await Promise.allSettled([
+      inquiry.contact_email
+        ? sendPortalUpdateEmail({
+            to: inquiry.contact_email,
+            name: inquiry.contact_name,
+            heading: `Открыт проект ${projectCode}: ${title}`,
+            previewText: `По вашей заявке ${inquiry.code} создан рабочий проект «${title}». План этапов и обсуждение уже доступны в личном кабинете.`,
+            baseUrl,
+          })
+        : Promise.resolve(),
+      notifyTelegramAdmin({
+        title: `Заявка переведена в проект ${projectCode}`,
+        senderName: inquiry.contact_name,
+        senderEmail: inquiry.contact_email,
+        senderContact: inquiry.secondary_contact,
+        requestLabel: `${projectCode} · ${title} (из заявки ${inquiry.code})`,
+        details: summary || 'Проект создан и открыт для работы.',
+        linkUrl: `${baseUrl}/admin`,
+      }),
+    ]);
 
     res.status(201).json({
       ok: true,
@@ -736,13 +845,23 @@ export function registerAdminRoutes(app: express.Express): void {
       .get(projectId) as unknown as DbProjectRow;
 
     const baseUrl = getPublicAppUrl(getRequestOrigin(req));
-    await sendPortalUpdateEmail({
-      to: clientRow.email,
-      name: clientRow.name,
-      heading: `Открыт проект ${projectCode}: ${title}`,
-      previewText: `В вашем личном кабинете открыт проект «${title}».`,
-      baseUrl,
-    });
+    await Promise.allSettled([
+      sendPortalUpdateEmail({
+        to: clientRow.email,
+        name: clientRow.name,
+        heading: `Открыт проект ${projectCode}: ${title}`,
+        previewText: `В вашем личном кабинете открыт проект «${title}».`,
+        baseUrl,
+      }),
+      notifyTelegramAdmin({
+        title: `Создан новый проект ${projectCode}`,
+        senderName: clientRow.name,
+        senderEmail: clientRow.email,
+        requestLabel: `${projectCode} · ${title}`,
+        details: summary || 'Создан новый проект в админке.',
+        linkUrl: `${baseUrl}/admin`,
+      }),
+    ]);
 
     res.status(201).json({
       ok: true,
@@ -845,9 +964,20 @@ export function registerAdminRoutes(app: express.Express): void {
       .prepare('SELECT * FROM projects WHERE id = ?')
       .get(projectId) as unknown as DbProjectRow;
 
+    const formatted = formatAdminProject(updated, db);
+    const baseUrl = getPublicAppUrl(getRequestOrigin(req));
+    void notifyTelegramAdmin({
+      title: `Обновлён проект ${formatted.code}`,
+      senderName: formatted.clientName,
+      senderEmail: formatted.clientEmail,
+      requestLabel: `${formatted.code} · ${formatted.title} (статус: ${formatted.status})`,
+      details: summary || 'Параметры проекта обновлены.',
+      linkUrl: `${baseUrl}/admin`,
+    }).catch(() => {});
+
     res.json({
       ok: true,
-      project: formatAdminProject(updated, db),
+      project: formatted,
     });
   });
 
@@ -1001,9 +1131,20 @@ export function registerAdminRoutes(app: express.Express): void {
       .prepare('SELECT * FROM projects WHERE id = ?')
       .get(projectId) as unknown as DbProjectRow;
 
+    const formatted = formatAdminProject(updatedProject, db);
+    const baseUrl = getPublicAppUrl(getRequestOrigin(req));
+    void notifyTelegramAdmin({
+      title: `Новый этап в проекте ${formatted.code}`,
+      senderName: formatted.clientName,
+      senderEmail: formatted.clientEmail,
+      requestLabel: `${formatted.code} · ${formatted.title} / Этап: ${title}`,
+      details: description || `Статус этапа: ${status}${dueDate ? ` · срок: ${dueDate}` : ''}`,
+      linkUrl: `${baseUrl}/admin`,
+    }).catch(() => {});
+
     res.status(201).json({
       ok: true,
-      project: formatAdminProject(updatedProject, db),
+      project: formatted,
     });
   });
 
@@ -1094,9 +1235,20 @@ export function registerAdminRoutes(app: express.Express): void {
       .prepare('SELECT * FROM projects WHERE id = ?')
       .get(projectId) as unknown as DbProjectRow;
 
+    const formatted = formatAdminProject(updatedProject, db);
+    const baseUrl = getPublicAppUrl(getRequestOrigin(req));
+    void notifyTelegramAdmin({
+      title: `Обновлён этап в проекте ${formatted.code}`,
+      senderName: formatted.clientName,
+      senderEmail: formatted.clientEmail,
+      requestLabel: `${formatted.code} · ${formatted.title} / Этап: ${title} (${status})`,
+      details: description || 'Статус или параметры этапа обновлены.',
+      linkUrl: `${baseUrl}/admin`,
+    }).catch(() => {});
+
     res.json({
       ok: true,
-      project: formatAdminProject(updatedProject, db),
+      project: formatted,
     });
   });
 

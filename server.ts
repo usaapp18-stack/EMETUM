@@ -23,6 +23,7 @@ import {
 import { registerAuthRoutes } from './server/authRoutes.ts';
 import { registerPortalRoutes } from './server/portalRoutes.ts';
 import { registerAdminRoutes } from './server/adminRoutes.ts';
+import { notifyTelegramAdmin } from './server/telegram.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -284,15 +285,26 @@ async function startServer() {
             baseUrl,
           });
 
-    await sendOwnerNotificationEmail({
-      inquiryCode,
-      clientName: name,
-      clientEmail: rawEmail,
-      secondaryContact,
-      subject,
-      message,
-      baseUrl,
-    });
+    await Promise.allSettled([
+      sendOwnerNotificationEmail({
+        inquiryCode,
+        clientName: name,
+        clientEmail: rawEmail,
+        secondaryContact,
+        subject,
+        message,
+        baseUrl,
+      }),
+      notifyTelegramAdmin({
+        title: `Новая заявка с сайта ${inquiryCode}`,
+        senderName: name,
+        senderEmail: rawEmail,
+        senderContact: secondaryContact,
+        requestLabel: `${inquiryCode} · ${subject}${productId ? ` (${productId})` : ''}`,
+        details: message,
+        linkUrl: `${baseUrl}/admin`,
+      }),
+    ]);
 
     res.status(201).json({
       ok: true,
